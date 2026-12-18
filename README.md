@@ -86,7 +86,7 @@ PPPoE Half-Bridge is used by these Open PON Foundation projects:
   project, NijikaWrt and RemixWrt
 * Ryukura (ryukora), syahpian and Karen Zayn (karenzayn): co-authors and
   testers of PPPoE Half-Bridge
-* Peter-PON: the gateway address 198.51.100.1, in collaboration with NijikaWrt
+* Peter-PON: next generation ONT in SFP, OpenWrt on FALC ON SFP sticks
 * NijikaWrt: the design, the C servers `nbdhcpd` and `nbdhcp6d`
 * RemixWrt IIDX: the ucode servers, the MTU and PPE findings
 * Claude (Anthropic): AI agent, co-author of the code and the documentation
