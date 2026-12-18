@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Build output, stock firmware and logs stay out of git (AGENTS.md section 6).
+/bin/
+/build/
+/dl/
+*.o
+*.bin
+*.log
+/package/halfbridge-c/src/nbdhcpd
+/package/halfbridge-c/src/nbdhcp6d
