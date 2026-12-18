@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/img/banner.svg" alt="PPPoE Half-Bridge, Open PON Foundation" width="100%">
+</p>
+
 # PPPoE Half-Bridge for OpenWrt
 
 **A project of the Open PON Foundation.** Project lead by Anime4000/RTL960x.
