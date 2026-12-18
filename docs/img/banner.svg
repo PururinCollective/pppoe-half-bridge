@@ -160,5 +160,5 @@
   <!-- footer -->
   <path d="M240 352 H1040" stroke="#8f7bff" stroke-opacity=".35"/>
   <text x="640" y="374" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#e6e9ff" letter-spacing="6">OPEN PON FOUNDATION</text>
-  <text x="640" y="392" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#7c8bc4" letter-spacing="1">Peter-PON | rtk-pon | NijikaWrt | RemixWrt IIDX RT | RemixWrt IIDX ONT</text>
+  <text x="640" y="392" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#7c8bc4" letter-spacing="1">Peter-PON | rtk-pon | NijikaWrt | RemixWrt IIDX </text>
 </svg>
