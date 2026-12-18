@@ -40,6 +40,14 @@ Code of other origin in this repository
       NijikaWrt. SPDX-FileCopyrightText: 2026 Anime4000. Modified on
       2026-12-18, as their headers say.
 
+  package/luci-app-halfbridge/htdocs/luci-static/resources/view/halfbridge/halfbridge.js
+      After view/nijika/halfbridge.js of NijikaWrt (Apache-2.0).
+      SPDX-FileCopyrightText: 2026 Anime4000. Changed on 2026-12-18, as its
+      header says (Apache-2.0 section 4(b)).
+
+  tools/luci-preview.py
+      After tools/luci-mock/server.py of NijikaWrt.
+
   package/halfbridge-c/files/usr/libexec/halfbridge/run-c
   package/halfbridge-ucode/files/usr/libexec/halfbridge/run.uc
   package/halfbridge/files/usr/share/halfbridge/lib.sh, platform/*.sh
@@ -48,7 +56,10 @@ Code of other origin in this repository
 
 Licenses
 
-  Every file: GPL-2.0-only, see LICENSE.
+  Every file except package/luci-app-halfbridge: GPL-2.0-only, see LICENSE.
+
+  package/luci-app-halfbridge
+      Apache-2.0, see package/luci-app-halfbridge/LICENSE.
 
 Not included in this repository
 

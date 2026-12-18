@@ -1,8 +1,8 @@
 # PPPoE Half-Bridge Configuration
 
 This page is used to configure the parameters for PPPoE Half-Bridge: the UCI
-settings, the OpenWrt network and firewall for the platform `openwrt`, and
-the command line.
+settings, the command line, the WebGUI, and the OpenWrt network and firewall
+for the platform `openwrt`.
 
 ## 1. Settings (`/etc/config/halfbridge`, section `main`)
 
@@ -51,7 +51,24 @@ A changed setting restarts the service (`procd` reload trigger).
 `halfbridge status --json` prints `/tmp/halfbridge/state.json`, written by the
 backend: state, addresses, pool, leases (expiry against the `now` field).
 
-## 3. Platform `openwrt`: Network and Firewall
+## 3. WebGUI
+
+With `luci-app-halfbridge`: Network > PPPoE Half-Bridge.
+
+| Part | Content |
+|---|---|
+| PPPoE Half-Bridge Status | state, backend and platform, port, PPP interface, PPPoE address, ISP gateway, MTU, link, routed subnet, addresses of the port, DHCP and DHCPv6 server, IPv6 prefix and part, router /64, Use Reconfigure (every 5 s) |
+| General Settings | Enable, Half-Bridge Port, Routed Subnet, Lease Time, DNS Server, Use Reconfigure |
+| IPv6 Settings | IPv6 Prefix Delegation, Router IPv6 Address |
+| Advanced Settings | Backend, Platform, PPPoE Interface, DHCPv6 Interface, LAN Bridge, Gateway Address, Firewall, Routing Table, Rule Priority |
+| DHCP Lease Table | host name, MAC address, IP address, expires, static |
+| DHCPv6 Prefix Delegation Table | prefix, link-local address, DUID, expires, static; Refresh, Clear Static Leases |
+
+Save & Apply writes `/etc/config/halfbridge`; the service restarts with it.
+The page reads `/tmp/halfbridge/state.json` and runs `halfbridge clear`
+(rpcd ACL `luci-app-halfbridge`).
+
+## 4. Platform `openwrt`: Network and Firewall
 
 OpenWrt holds the PPPoE session. Example for a device with the ports `lan1` to
 `lan4` and `wan`, the ISP on VLAN 500, `lan4` as the Half-Bridge port.
@@ -122,7 +139,7 @@ Then `/etc/init.d/network reload; /etc/init.d/firewall reload;
 Not used on this platform: `dnsmasq` and `odhcpd` on the port. The port has no
 netifd interface; the service sets its addresses.
 
-## 4. Platforms `realtek-luna` and `econet-en7523`
+## 5. Platforms `realtek-luna` and `econet-en7523`
 
 On these the stock stack holds the session, and the firmware that ships the
 package does the Device Role step (the PPPoE WAN without NAT, the port out of
@@ -130,7 +147,7 @@ the port mapping of the other WANs). The adapters follow the session only.
 NijikaWrt and the RemixWrt IIDX ONT have this step in Quick Setup > Device
 Role.
 
-## 5. PPPoE Half-Bridge Status
+## 6. PPPoE Half-Bridge Status
 
 ```
 PPPoE Half-Bridge Status

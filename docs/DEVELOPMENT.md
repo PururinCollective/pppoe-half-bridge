@@ -9,6 +9,8 @@ This page shows the layout of the source tree and the tests.
 | `package/halfbridge/` | settings, CLI, init script, `lib.sh`, platform adapters, `plumb`, fw4 includes |
 | `package/halfbridge-c/` | `nbdhcpd`, `nbdhcp6d`, `nbreconf` (C, from NijikaWrt), `run-c` |
 | `package/halfbridge-ucode/` | `halfbridge.hb4`, `halfbridge.hb6`, `halfbridge.md5` (from the RemixWrt IIDX ONT), `halfbridge.common`, `run.uc` |
+| `package/luci-app-halfbridge/` | LuCI view `halfbridge/halfbridge.js`, menu, rpcd ACL (Apache-2.0) |
+| `tools/luci-preview.py` | LuCI preview of the page without a router |
 | `tests/` | the tests below |
 | `docs/` | this documentation |
 
@@ -40,7 +42,28 @@ QEMU_LD_PREFIX=$R UCODE="qemu-arm-static -L $R $R/usr/bin/ucode" UCODE_LIB=$R/us
 `HB_LIB`, `HB_LIBEXEC` and `HB_DIR` point the scripts at the source tree for
 the tests; on a device they are unset.
 
-## 3. Results at the First Commit (2026-12-18)
+## 3. WebGUI Preview
+
+`tools/luci-preview.py` serves the LuCI client framework from the `/www` of an
+OpenWrt root with LuCI (for example a NijikaWrt `build/stage/www`), the
+htdocs of `package/luci-app-halfbridge` over it, and answers the ubus calls of
+the page: `uci` of `halfbridge` (kept in memory), `file read` of a sample
+state (an up session with a routed /30), `file exec` of `halfbridge clear`.
+The ubus calls are printed on stderr.
+
+```bash
+LUCI_WWW=<OpenWrt root>/www python3 tools/luci-preview.py
+```
+
+Then open `http://127.0.0.1:8090/cgi-bin/luci/admin/network/halfbridge`.
+
+Checked in the preview (2026-12-18, LuCI of NijikaWrt, OpenWrt 25.12): the
+status and lease tables from the state file; an unaligned subnet
+(`203.0.113.9/29`) marked invalid; Save sends `uci set halfbridge main` with
+the changed options; the status and lease tables stay after Save; Clear
+Static Leases runs `halfbridge clear`; the three tabs; no console error.
+
+## 4. Results at the First Commit (2026-12-18)
 
 All groups passed on an x86-64 host with the ucode of a RemixWrt IIDX ONT
 ImageBuilder root under `qemu-arm-static`. No test ran on a device for the

@@ -59,10 +59,14 @@ RemixWrt IIDX ONT or link to it: it is "RemixWrt IIDX ONT".
 
 ## 4. GPL-2.0: license, headers and changes
 
-* Every file is GPL-2.0-only (`LICENSE`). A new source file starts with the
-  SPDX line and the agent reference of section 1, under the `#!` line if
-  there is one. Comment style: `#` for shell, Makefile, UCI, nft; `//` for C
-  and ucode. No header: JSON, Markdown.
+* Every file is GPL-2.0-only (`LICENSE`), except `package/luci-app-halfbridge`:
+  Apache-2.0 (its own `LICENSE`), as LuCI. A new source file takes the
+  license of its directory and starts with the SPDX line and the agent
+  reference of section 1, under the `#!` line if there is one. Comment
+  style: `#` for shell, Makefile, UCI, nft, Python; `//` for C, ucode and
+  JavaScript. No header: JSON, Markdown, `LICENSE`.
+* The LuCI app talks to the GPL packages only through their interfaces (UCI,
+  the state file, the `halfbridge` command). No GPL code goes into it.
 * Keep the `SPDX-FileCopyrightText` and `SPDX-FileContributor` lines and the
   "Credits are required" lines of each file (GPL-2.0 section 1).
 * A file taken from another project keeps its lines and gets one more:

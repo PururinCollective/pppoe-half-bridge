@@ -106,7 +106,7 @@ hardware path is the flow offload of fw4:
   MT7988) offloads flows with PPPoE encapsulation.
 * The port device must be in a fw4 zone: fw4 builds its flowtable from the
   devices of its zones. A flow between `pppoe-wan` and a device outside every
-  zone is not offloaded ([CONFIGURATION.md](CONFIGURATION.md), section 3).
+  zone is not offloaded ([CONFIGURATION.md](CONFIGURATION.md), section 4).
 * The fw4 rules of pppoe-half-bridge
   (`/usr/share/nftables.d/chain-pre/forward/halfbridge.nft`) accept only new
   connections. Established flows go on to the `flow add @ft` rule of fw4.

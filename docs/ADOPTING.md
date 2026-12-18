@@ -16,13 +16,14 @@ each file is its license.
 | Section 2(a): mark the changes | A changed file gets a line: `Modified <date> for <project>: <what>`. The files taken from NijikaWrt and the RemixWrt IIDX ONT carry such lines for this project. |
 | Section 2(b): the license of the whole | A work that contains or is derived from this code is licensed as a whole under GPL-2.0-only. |
 | Section 3: the source | A firmware image with `nbdhcpd`, `nbdhcp6d` or the scripts is a distribution: give the complete source of the version in the image (this repository at its commit, with your changes), or a written offer for it. |
-| Compatibility | Apache-2.0 code (LuCI apps, themes) does not go into a GPL-2.0-only file, and the other way. Keep them in separate packages. |
+| Compatibility | Apache-2.0 code (LuCI apps, themes) does not go into a GPL-2.0-only file, and the other way. Keep them in separate packages, as `luci-app-halfbridge` (Apache-2.0) and `halfbridge` (GPL-2.0-only) are. |
 
 ## 2. Credits
 
 Show this line in the firmware, in readable text, where the device has the
 surface: the login banner on the serial console (UART) and on SSH, the WebGUI
-login page and the WebGUI status page:
+login page and the WebGUI status page (`luci-app-halfbridge` shows it under
+the lease tables of its page):
 
 ```
 PPPoE Half-Bridge, Open PON Foundation

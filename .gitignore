@@ -8,3 +8,6 @@
 *.log
 /package/halfbridge-c/src/nbdhcpd
 /package/halfbridge-c/src/nbdhcp6d
+# local launch settings of the Claude desktop app (paths of this machine)
+/.claude/
+__pycache__/

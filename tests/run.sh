@@ -9,8 +9,10 @@
 #
 #   tests/run.sh
 #
-#   lint    SPDX header and agent reference of every source file, no em dash
-#           or en dash, the credits in NOTICE
+#   lint    SPDX header (Apache-2.0 for package/luci-app-halfbridge, else
+#           GPL-2.0-only) and agent reference of every source file, no em
+#           dash or en dash, the credits in NOTICE; python3 -m py_compile of
+#           tools/*.py
 #   shell   syntax of every shell file, tests/lib_test.sh (busybox ash)
 #   c       nbdhcpd and nbdhcp6d build with -Werror, tests/reconf_test.c
 #   ucode   tests/halfbridge_test.uc and a strict compile of run.uc. Needs a
@@ -31,9 +33,11 @@ skp() { skip=$((skip + 1)); echo "skip  $1: $2"; }
 cd "$TOP" || exit 1
 
 # --- lint -----------------------------------------------------------------------
-srcs=$(find package tests -type f ! -name '*.json' ! -name '*.md' | sort)
+srcs=$(find package tests tools -type f ! -name '*.json' ! -name '*.md' ! -name LICENSE ! -name '*.pyc' | sort)
 for f in $srcs; do
-	head -n 4 "$f" | grep -q 'SPDX-License-Identifier: GPL-2.0-only' || fail "SPDX header: $f"
+	# the LuCI app is Apache-2.0, as LuCI; everything else GPL-2.0-only
+	case "$f" in package/luci-app-halfbridge/*) lic=Apache-2.0 ;; *) lic=GPL-2.0-only ;; esac
+	head -n 4 "$f" | grep -q "SPDX-License-Identifier: $lic" || fail "SPDX header ($lic): $f"
 	head -n 5 "$f" | grep -q 'AI agents: read AGENTS.md' || fail "agent reference: $f"
 done
 pass "SPDX headers"
@@ -47,6 +51,10 @@ for c in "Open PON Foundation" "Peter-PON" "rtk-pon" "NijikaWrt" "RemixWrt"; do
 	grep -q "$c" NOTICE 2>/dev/null || miss="$miss $c"
 done
 [ -z "$miss" ] && pass "NOTICE credits" || fail "NOTICE credits:$miss"
+for f in tools/*.py; do
+	python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$f" 2>"$W/py.err" || fail "python: $f" "$(cat "$W/py.err")"
+done
+pass "python syntax"
 
 # --- shell ------------------------------------------------------------------------
 for f in package/halfbridge/files/usr/share/halfbridge/lib.sh package/halfbridge/files/usr/share/halfbridge/platform/*.sh \

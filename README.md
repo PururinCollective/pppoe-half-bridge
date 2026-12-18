@@ -32,6 +32,7 @@ routing: no PPPoE on its CPU.
 | Isolation | the port reaches the session only, BCP 38 source check, management of the ONT from the router addresses only |
 | Two backends | C (`nbdhcpd`, `nbdhcp6d`) or ucode (one process), same settings ([why](docs/C-AND-UCODE.md)) |
 | Platforms | OpenWrt with netifd PPPoE and fw4; Realtek Luna stack (NijikaWrt); EcoNet/Airoha stack (RemixWrt IIDX ONT) |
+| WebGUI | LuCI page Network > PPPoE Half-Bridge (`luci-app-halfbridge`) |
 
 ## Packages
 
@@ -40,13 +41,15 @@ routing: no PPPoE on its CPU.
 | `halfbridge` | `/etc/config/halfbridge`, `halfbridge` CLI, init script, platform adapters, plumbing, fw4 includes |
 | `halfbridge-c` | C backend: `nbdhcpd`, `nbdhcp6d`, `run-c` (architecture dependent) |
 | `halfbridge-ucode` | ucode backend: `halfbridge.hb4`, `halfbridge.hb6`, `halfbridge.md5`, `run.uc` (architecture independent) |
+| `luci-app-halfbridge` | WebGUI: Network > PPPoE Half-Bridge, the settings, the status, the DHCP and DHCPv6 lease tables, Clear Static Leases (Apache-2.0) |
 
 ## Quick Setup
 
 1. Install `halfbridge` and one backend.
 2. Take the Half-Bridge port out of the LAN bridge and set the PPPoE WAN
    ([CONFIGURATION.md](docs/CONFIGURATION.md)).
-3. `halfbridge port lan4`, then `halfbridge enable`.
+3. `halfbridge port lan4`, then `halfbridge enable`, or Network > PPPoE
+   Half-Bridge in LuCI with `luci-app-halfbridge`.
 4. On the router: WAN DHCP, DHCPv6 with prefix delegation, WAN MTU 1492.
 5. Optional: `halfbridge use-reconfigure on` here, `allow-reconfigure=yes`
    on the router ([RECONFIGURE.md](docs/RECONFIGURE.md)).
@@ -74,7 +77,7 @@ PPPoE Half-Bridge is used by these Open PON Foundation projects:
 | Peter-PON | https://github.com/metal-stress/peter-pon-openwrt-falcon |
 | rtk-pon | https://github.com/AliLostInTheDark/openwrt-rtkpon |
 | NijikaWrt | https://github.com/PururinCollective/dpn-fx3060v-openwrt |
-| RemixWrt | https://github.com/PururinCollective/sk-g7220-openwrt |
+| RemixWrt IIDX RT  | https://github.com/PururinCollective/sk-g7220-openwrt |
 | RemixWrt IIDX ONT | |
 
 ## Credits
@@ -85,7 +88,7 @@ PPPoE Half-Bridge is used by these Open PON Foundation projects:
   testers of PPPoE Half-Bridge
 * Peter-PON: the gateway address 198.51.100.1, in collaboration with NijikaWrt
 * NijikaWrt: the design, the C servers `nbdhcpd` and `nbdhcp6d`
-* RemixWrt IIDX ONT: the ucode servers, the MTU and PPE findings
+* RemixWrt IIDX: the ucode servers, the MTU and PPE findings
 * Claude (Anthropic): AI agent, co-author of the code and the documentation
 * OpenWrt, ucode and busybox projects
 
@@ -94,7 +97,8 @@ A firmware that uses this code keeps the credits and the GPL notices:
 
 ## License
 
-GPL-2.0-only, see [LICENSE](LICENSE).
+GPL-2.0-only, see [LICENSE](LICENSE). `package/luci-app-halfbridge` is
+Apache-2.0, as LuCI, see its [LICENSE](package/luci-app-halfbridge/LICENSE).
 
 ---
 
