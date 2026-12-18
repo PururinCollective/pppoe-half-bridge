@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/banner.svg" alt="PPPoE Half-Bridge, Open PON Foundation" width="100%">
+  <img src="docs/img/banner1.svg" alt="PPPoE Half-Bridge, Open PON Foundation" width="100%">
 </p>
 
 # PPPoE Half-Bridge for OpenWrt
