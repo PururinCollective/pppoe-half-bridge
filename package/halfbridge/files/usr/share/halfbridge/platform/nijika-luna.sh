@@ -29,7 +29,7 @@
 
 pf_defaults() {
 	# no bridge: the port itself has the LAN address (hb_lan4)
-	PF_PORT=eth0 PF_BRIDGE=eth0 PF_FW=iptables PF_IPT=nl_ipt PF_IP6T=ip6tables PF_IP=nl_ip
+	PF_PORT=eth0 PF_BRIDGE=eth0 PF_FW=iptables PF_IPT=nl_ipt PF_IP6T=nl_ip6t PF_IP=nl_ip
 	NL_MGMT=$(hb_get management)
 	[ -n "$NL_MGMT" ] || NL_MGMT=192.168.1.1/24
 	NL_DIR=$(hb_get session_dir)
@@ -101,7 +101,7 @@ pf_attach() {
 pf_detach() {
 	while $PF_IP -4 rule del pref "$NL_PREF" 2>/dev/null; do :; done
 	# shellcheck disable=SC2046
-	while iptables -D INPUT $(nl_rule) 2>/dev/null; do :; done
+	while nl_fw -D INPUT $(nl_rule) 2>/dev/null; do :; done
 }
 
 # ip. The port has the management address too, and the kernel would take that
@@ -116,20 +116,24 @@ nl_ip() {
 
 nl_rule() { echo "-i $HB_PORT -s $NL_MGMT -d ${NL_MGMT%/*} -j ACCEPT"; }
 
+# The service that starts pppd sets rules too: wait for the lock of iptables
+nl_fw() { iptables -w 10 "$@"; }
+nl_ip6t() { ip6tables -w 10 "$@"; }
+
 # iptables, with the rule of the management address ahead of the jump to
 # HALFBRIDGE_IN. That chain drops what is not for the gateway address. The
 # list of INPUT is without this rule: hb_chain looks for its jump there.
 nl_ipt() {
 	case "$1 $2" in
 	"-S INPUT")
-		iptables -S INPUT | grep -v -e " -d ${NL_MGMT%/*}/32 -i $HB_PORT -j ACCEPT\$" ;;
+		nl_fw -S INPUT | grep -v -e " -d ${NL_MGMT%/*}/32 -i $HB_PORT -j ACCEPT\$" ;;
 	"-I INPUT")
-		iptables "$@" || return 1
+		nl_fw "$@" || return 1
 		# shellcheck disable=SC2046
-		while iptables -D INPUT $(nl_rule) 2>/dev/null; do :; done
+		while nl_fw -D INPUT $(nl_rule) 2>/dev/null; do :; done
 		# shellcheck disable=SC2046
-		iptables -I INPUT 1 $(nl_rule) ;;
+		nl_fw -I INPUT 1 $(nl_rule) ;;
 	*)
-		iptables "$@" ;;
+		nl_fw "$@" ;;
 	esac
 }

@@ -19,6 +19,8 @@ hb_config
 
 # one file per chain, one rule per line, as iptables -S prints them
 iptables() {
+	[ "$1 $2" = "-w 10" ] || echo "FAIL  iptables does not wait for the lock: $*"
+	shift 2
 	local op=$1 c=$2 r
 	shift 2
 	case "$op" in
