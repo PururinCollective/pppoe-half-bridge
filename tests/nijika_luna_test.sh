@@ -72,5 +72,12 @@ iptables -D INPUT -j HALFBRIDGE_IN
 hb_chain "$PF_IPT" HALFBRIDGE_IN INPUT sig "-i eth0 -j DROP"
 eq "the jump comes back, the rule stays first" "$(cat "$W/c.INPUT")" "$want"
 
+# the routes of lib.sh: the one to the router names the gateway address
+ip() { case "$*" in *"rule show"*|*"route show"*) ;; "rule del"*|*" rule del"*) return 1 ;; *) echo "$*" >> "$W/ip" ;; esac; }
+: > "$W/ip"
+hb_routes4 ppp0 100.64.0.3/32
+eq "route to the router" "$(grep -c '^route replace 100.64.0.3/32 dev eth0 table 2700 src 198.51.100.1$' "$W/ip")" 1
+eq "default route" "$(grep -c '^route replace default dev ppp0 table 2700$' "$W/ip")" 1
+
 echo "$n checks, $fails failed"
 [ "$fails" = 0 ]

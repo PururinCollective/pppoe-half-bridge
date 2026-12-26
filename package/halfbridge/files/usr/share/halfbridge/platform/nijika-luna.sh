@@ -25,7 +25,7 @@
 
 pf_defaults() {
 	# no bridge: the port itself has the LAN address (hb_lan4)
-	PF_PORT=eth0 PF_BRIDGE=eth0 PF_FW=iptables PF_IPT=nl_ipt PF_IP6T=false
+	PF_PORT=eth0 PF_BRIDGE=eth0 PF_FW=iptables PF_IPT=nl_ipt PF_IP6T=false PF_IP=nl_ip
 	NL_MGMT=$(hb_get management)
 	[ -n "$NL_MGMT" ] || NL_MGMT=192.168.1.1/24
 	NL_DIR=$(hb_get session_dir)
@@ -85,6 +85,16 @@ pf_detach() {
 	while $PF_IP -4 rule del pref "$NL_PREF" 2>/dev/null; do :; done
 	# shellcheck disable=SC2046
 	while iptables -D INPUT $(nl_rule) 2>/dev/null; do :; done
+}
+
+# ip. The port has the management address too, and the kernel would take that
+# one for its ICMP errors to the router (Packet Too Big). A router with the
+# same subnet on its LAN drops those, so its route names the gateway address.
+nl_ip() {
+	case "$1 $2 $4 $5" in
+	"route replace dev $HB_PORT") ip "$@" src "$HB_ADDR" ;;
+	*) ip "$@" ;;
+	esac
 }
 
 nl_rule() { echo "-i $HB_PORT -s $NL_MGMT -d ${NL_MGMT%/*} -j ACCEPT"; }

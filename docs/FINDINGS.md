@@ -238,4 +238,9 @@ with macvlan), all over the CPU.
   puts a rule for that address ahead of `HALFBRIDGE_IN`, sends its subnet to
   the main table (proxy ARP answers for the other hosts there otherwise), and
   leaves the link on. A router hears of a new address at its next renewal.
+* The kernel took the management address for its ICMP errors to the router. The
+  route to the router names the gateway address now (`src`).
+* In the hardware (L34 engine of the switch, driver of Nijika Luna), the same
+  day: 939 Mbit/s up and 895 down at MTU 1500, 940 up and 910 down at 1492.
+  The way to the PPPoE server is 1 Gbit/s.
 * Not tested: `use_reconfigure`, a routed subnet, IPv6 (no DHCPv6 client).
