@@ -65,14 +65,14 @@ printf 'PD=2001:db8:1200::/56\nPREF=1000\nVALID=a[$(id)]\n' > "$W/prefix"; pf_de
 printf 'PD=$(id)/56\nPREF=1000\nVALID=2000\n' > "$W/prefix"; pf_delegated; eq "not a prefix" "$S6_PD" ""
 
 # the leases of the session before, for the same prefix only
-sid=0000001A
-sed() { case "$*" in *"/proc/net/pppoe"*) echo "$sid" ;; *) command sed "$@" ;; esac; }
+session=0000001A
+sed() { case "$*" in *"/proc/net/pppoe"*) echo "$session" ;; *) command sed "$@" ;; esac; }
 p() { printf 'PD=%s\nPREF=1000\nVALID=2000\n' "$1" > "$W/prefix"; pf_delegated; }
 p 2001:db8:1200::/56; eq "no lease yet" "$(cat "$W/leases6" 2>/dev/null)" ""
 echo "9 duid 1 2001:db8:1200::/56 fe80::5 0" > "$W/leases6"
 printf 'PPP=lo\nIP=100.64.0.3\n' > "$W/session"; pf_session
 rm "$W/leases6"; p 2001:db8:1200::/56; eq "cleared in the same session" "$(cat "$W/leases6" 2>/dev/null)" ""
-sid=0000001B; p 2001:db8:1300::/56; eq "another prefix" "$(cat "$W/leases6" 2>/dev/null)" ""
+session=0000001B; p 2001:db8:1300::/56; eq "another prefix" "$(cat "$W/leases6" 2>/dev/null)" ""
 p 2001:db8:1200::/56; eq "new session, same prefix" "$(cat "$W/leases6")" "9 duid 1 2001:db8:1200::/56 fe80::5 0"
 rm -f "$W/prefix" "$W/leases6"
 
