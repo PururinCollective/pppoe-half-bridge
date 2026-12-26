@@ -63,6 +63,7 @@ pf_session() {
 	hb_ip2int "$S_IP" >/dev/null && [ -n "$S_PPP" ] && [ -d "/sys/class/net/$S_PPP" ] || return 0
 	read -r S_MTU < "/sys/class/net/$S_PPP/mtu" 2>/dev/null
 	S_UP=1
+	nl_keep6
 	return 0
 }
 
@@ -91,19 +92,22 @@ pf_delegated() {
 # session before come back when the ISP gives the same prefix again. This runs
 # before each start of nbdhcp6d, which reads them. Within one session a missing
 # file means that somebody cleared it.
+nl_sid() { sed -n '2s/ .*//p' /proc/net/pppoe 2>/dev/null; }
+
 nl_leases6() {
-	local now
-	[ -n "$S6_PD" ] || return 0
-	now="$S6_PD $(sed -n '2s/ .*//p' /proc/net/pppoe 2>/dev/null)"
-	if [ -s "$HB_DIR/leases6" ]; then
-		{ echo "$now"; cat "$HB_DIR/leases6"; } > "$HB_DIR/keep6.new" &&
-			mv "$HB_DIR/keep6.new" "$HB_DIR/keep6"
-	elif [ -f "$HB_DIR/keep6" ]; then
-		set -- $(head -n 1 "$HB_DIR/keep6")
-		[ "$1" != "$S6_PD" ] || [ "$1 $2" = "$now" ] ||
-			tail -n +2 "$HB_DIR/keep6" > "$HB_DIR/leases6"
-	fi
-	return 0
+	local pd sid
+	[ -n "$S6_PD" ] && [ ! -s "$HB_DIR/leases6" ] && [ -f "$HB_DIR/keep6" ] || return 0
+	read -r pd sid < "$HB_DIR/keep6"
+	[ "$pd" != "$S6_PD" ] || [ "$sid" = "$(nl_sid)" ] ||
+		tail -n +2 "$HB_DIR/keep6" > "$HB_DIR/leases6"
+}
+
+# in each round of the backend: a copy of leases that changed
+nl_keep6() {
+	[ -s "$HB_DIR/leases6" ] && [ -f "$NL_DIR/prefix" ] || return 0
+	[ ! -f "$HB_DIR/keep6" ] || [ "$HB_DIR/leases6" -nt "$HB_DIR/keep6" ] || return 0
+	{ echo "$(sed -n 's/^PD=//p' "$NL_DIR/prefix") $(nl_sid)"; cat "$HB_DIR/leases6"; } > "$HB_DIR/keep6.new" &&
+		mv "$HB_DIR/keep6.new" "$HB_DIR/keep6"
 }
 
 pf_event() {
