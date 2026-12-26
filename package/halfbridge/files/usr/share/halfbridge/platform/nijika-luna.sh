@@ -81,6 +81,28 @@ pf_delegated() {
 	# S6_VALID and S6_PREF go into a calculation
 	case "$S6_PREF$S6_VALID" in ''|*[!0-9]*) S6_PD="" S6_PREF="" S6_VALID="" ;; esac
 	[ -n "$(hb_ip6_expand "${S6_PD%/*}")" ] || S6_PD=""
+	nl_leases6
+	return 0
+}
+
+# The backend drops the DHCPv6 leases at the end of a session, and the link
+# goes off and on so that the routers ask again. Here the link stays on, and a
+# router would be without its route until it renews. So the leases of the
+# session before come back when the ISP gives the same prefix again. This runs
+# before each start of nbdhcp6d, which reads them. Within one session a missing
+# file means that somebody cleared it.
+nl_leases6() {
+	local now
+	[ -n "$S6_PD" ] || return 0
+	now="$S6_PD $(sed -n '2s/ .*//p' /proc/net/pppoe 2>/dev/null)"
+	if [ -s "$HB_DIR/leases6" ]; then
+		{ echo "$now"; cat "$HB_DIR/leases6"; } > "$HB_DIR/keep6.new" &&
+			mv "$HB_DIR/keep6.new" "$HB_DIR/keep6"
+	elif [ -f "$HB_DIR/keep6" ]; then
+		set -- $(head -n 1 "$HB_DIR/keep6")
+		[ "$1" != "$S6_PD" ] || [ "$1 $2" = "$now" ] ||
+			tail -n +2 "$HB_DIR/keep6" > "$HB_DIR/leases6"
+	fi
 	return 0
 }
 
