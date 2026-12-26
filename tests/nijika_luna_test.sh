@@ -56,6 +56,12 @@ printf 'PPP=none0\nIP=100.64.0.3\n' > "$W/session"; pf_session; eq "no such inte
 eq "no event" "$(pf_event)" ""
 : > "$W/down"; eq "event" "$(pf_event)" down; eq "event once" "$(pf_event)" ""
 
+pf_delegated; eq "no prefix file" "$S6_PD" ""
+printf 'PD=2001:db8:1200::/56\nPREF=1000\nVALID=2000\nDNS=2001:db8::53 2001:db8::54\n' > "$W/prefix"
+pf_delegated; eq "prefix" "$S6_PD $S6_PREF $S6_VALID $S6_DNS" "2001:db8:1200::/56 1000 2000 2001:db8::53 2001:db8::54"
+printf 'PD=2001:db8:1200::/56\nPREF=1000\nVALID=a[$(id)]\n' > "$W/prefix"; pf_delegated; eq "lifetime is no number" "$S6_PD$S6_VALID" ""
+printf 'PD=$(id)/56\nPREF=1000\nVALID=2000\n' > "$W/prefix"; pf_delegated; eq "not a prefix" "$S6_PD" ""
+
 echo "-P INPUT ACCEPT" > "$W/c.INPUT"
 echo "-A INPUT -i ppp+ -j DROP" >> "$W/c.INPUT"
 want="-P INPUT ACCEPT

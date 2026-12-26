@@ -26,7 +26,7 @@ tests/run.sh
 | Group | Content | Needs |
 |---|---|---|
 | lint | SPDX header and agent reference of each source file, no em dash or en dash, the credits in NOTICE | sh |
-| shell | `sh -n` of each shell file, `tests/lib_test.sh` (29 checks: subnet, pool, prefix parts, IPv6 helpers, MSS, DNS), `tests/nijika_luna_test.sh` (14 checks: session file, event, management rule, routes) | busybox |
+| shell | `sh -n` of each shell file, `tests/lib_test.sh` (29 checks: subnet, pool, prefix parts, IPv6 helpers, MSS, DNS), `tests/nijika_luna_test.sh` (18 checks: session file, event, prefix, management rule, routes) | busybox |
 | c | `nbdhcpd` and `nbdhcp6d` build with `-Werror`; `tests/reconf_test.c` (MD5 and HMAC-MD5 vectors, key file, replay counter) | cc |
 | ucode | `tests/halfbridge_test.uc` (122 checks: DHCP, DHCPv6, RA frames byte for byte, FORCERENEW and Reconfigure signatures, prefix parts); strict compile of `run.uc` | ucode with socket and uloop |
 | netns | `tests/netns_test.sh c` and `ucode`: the service with a router (busybox `udhcpc`, `udhcpc6 -d`) in network namespaces of an unprivileged user, 18 checks each | unshare, nsenter, iproute2, busybox |

@@ -17,6 +17,10 @@
 #   GW=<gateway of the ISP>
 #   DNS=<server> <server>
 #
+# The DHCPv6 client of the firmware writes the file prefix, and removes it when
+# there is none: PD=<prefix/length>, PREF= and VALID=<ends of the lifetimes,
+# epoch seconds>, DNS=<server> <server>.
+#
 # The stick has one host port and no LAN bridge. Its management address stays
 # on that port, reachable from its own subnet, beside the gateway address.
 #
@@ -25,7 +29,7 @@
 
 pf_defaults() {
 	# no bridge: the port itself has the LAN address (hb_lan4)
-	PF_PORT=eth0 PF_BRIDGE=eth0 PF_FW=iptables PF_IPT=nl_ipt PF_IP6T=false PF_IP=nl_ip
+	PF_PORT=eth0 PF_BRIDGE=eth0 PF_FW=iptables PF_IPT=nl_ipt PF_IP6T=ip6tables PF_IP=nl_ip
 	NL_MGMT=$(hb_get management)
 	[ -n "$NL_MGMT" ] || NL_MGMT=192.168.1.1/24
 	NL_DIR=$(hb_get session_dir)
@@ -62,9 +66,22 @@ pf_session() {
 	return 0
 }
 
-# no DHCPv6 client on this platform yet
 pf_delegated() {
+	local k v
 	S6_PD="" S6_PREF="" S6_VALID="" S6_DNS="" S6_ADDR=""
+	[ -f "$NL_DIR/prefix" ] || return 0
+	while IFS='=' read -r k v; do
+		case "$k" in
+		PD) S6_PD=$v ;;
+		PREF) S6_PREF=$v ;;
+		VALID) S6_VALID=$v ;;
+		DNS) S6_DNS=$v ;;
+		esac
+	done < "$NL_DIR/prefix"
+	# S6_VALID and S6_PREF go into a calculation
+	case "$S6_PREF$S6_VALID" in ''|*[!0-9]*) S6_PD="" S6_PREF="" S6_VALID="" ;; esac
+	[ -n "$(hb_ip6_expand "${S6_PD%/*}")" ] || S6_PD=""
+	return 0
 }
 
 pf_event() {
