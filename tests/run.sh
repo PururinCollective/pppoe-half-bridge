@@ -13,7 +13,8 @@
 #           GPL-2.0-only) and agent reference of every source file, no em
 #           dash or en dash, the credits in NOTICE; python3 -m py_compile of
 #           tools/*.py
-#   shell   syntax of every shell file, tests/lib_test.sh (busybox ash)
+#   shell   syntax of every shell file, tests/lib_test.sh and tests/nijika_luna_test.sh
+#           (busybox ash)
 #   c       nbdhcpd and nbdhcp6d build with -Werror, tests/reconf_test.c
 #   ucode   tests/halfbridge_test.uc and a strict compile of run.uc. Needs a
 #           ucode with the socket and uloop modules: UCODE="<command>" and
@@ -66,8 +67,10 @@ pass "shell syntax"
 if command -v busybox >/dev/null 2>&1; then
 	busybox ash tests/lib_test.sh >"$W/lib.out" 2>&1 && pass "lib.sh: $(tail -n 1 "$W/lib.out")" ||
 		fail "lib.sh" "$(cat "$W/lib.out")"
+	busybox ash tests/nijika_luna_test.sh >"$W/lib.out" 2>&1 && pass "nijika-luna.sh: $(tail -n 1 "$W/lib.out")" ||
+		fail "nijika-luna.sh" "$(cat "$W/lib.out")"
 else
-	skp "lib.sh" "no busybox"
+	skp "lib.sh, nijika-luna.sh" "no busybox"
 fi
 
 # --- C ------------------------------------------------------------------------------

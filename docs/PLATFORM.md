@@ -8,6 +8,7 @@ Adapters: `package/halfbridge/files/usr/share/halfbridge/platform/<name>.sh`,
 sourced by `lib.sh` (`hb_config`). `platform auto` takes `realtek-luna` when
 `/usr/libexec/rtk/run` and `/rtk/bin` exist, `econet-en7523` when
 `/mtk/userfs` exists, else `openwrt`.
+`nijika-luna` is not detected: the firmware sets it.
 
 ## 1. Functions
 
@@ -24,14 +25,14 @@ sourced by `lib.sh` (`hb_config`). `platform auto` takes `realtek-luna` when
 
 ## 2. Adapters
 
-| | `openwrt` | `realtek-luna` | `econet-en7523` |
-|---|---|---|---|
-| Session | `ubus call network.interface.<wan> status` | address on `ppp<n>` of WAN record 0, `/rtk/var/ppp/resolv.conf.<ppp>` | `/mtk/tmp/var/run/ppp<n>/` |
-| Prefix | `ubus ... <wan6> status` (odhcp6c) | `/rtk/var/run/dhcpcV6.leases.<ppp>` | `orgpd6`, `pd6`, `pd6_vtime`, `pd6_ptime`, `dns6`, `ip6` |
-| Link | `ip link set <port> down/up` | `diag rt_port set port <n> state` | PHY register 0 bit 11 (`ethphxcmd`) |
-| Bridge | `ip link set nomaster/master` | `ip link set nomaster/master` | `brctl delif/addif` (stock) |
-| Firewall | fw4 (nft) | stock iptables | stock iptables |
-| Event | none | line in `/var/ppp/ifdown_<ppp>` | none |
+| | `openwrt` | `realtek-luna` | `econet-en7523` | `nijika-luna` |
+|---|---|---|---|---|
+| Session | `ubus call network.interface.<wan> status` | address on `ppp<n>` of WAN record 0, `/rtk/var/ppp/resolv.conf.<ppp>` | `/mtk/tmp/var/run/ppp<n>/` | `/var/run/nijika/session` of the ip-up script |
+| Prefix | `ubus ... <wan6> status` (odhcp6c) | `/rtk/var/run/dhcpcV6.leases.<ppp>` | `orgpd6`, `pd6`, `pd6_vtime`, `pd6_ptime`, `dns6`, `ip6` | none yet |
+| Link | `ip link set <port> down/up` | `diag rt_port set port <n> state` | PHY register 0 bit 11 (`ethphxcmd`) | stays on: it is the way to the management address too |
+| Bridge | `ip link set nomaster/master` | `ip link set nomaster/master` | `brctl delif/addif` (stock) | none |
+| Firewall | fw4 (nft) | stock iptables | stock iptables | iptables, with a rule for the management address |
+| Event | none | line in `/var/ppp/ifdown_<ppp>` | none | file `/var/run/nijika/down` of the ip-down script |
 
 ## 3. A New Adapter
 

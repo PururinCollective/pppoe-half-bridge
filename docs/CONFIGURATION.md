@@ -10,7 +10,7 @@ for the platform `openwrt`.
 |---|---|---|
 | `enabled` | `0` | `1`: PPPoE Half-Bridge on |
 | `backend` | `auto` | `auto`, `c`, `ucode` ([C-AND-UCODE.md](C-AND-UCODE.md)) |
-| `platform` | `auto` | `auto`, `openwrt`, `realtek-luna`, `econet-en7523` ([PLATFORM.md](PLATFORM.md)) |
+| `platform` | `auto` | `auto`, `openwrt`, `realtek-luna`, `econet-en7523`, `nijika-luna` ([PLATFORM.md](PLATFORM.md)) |
 | `wan` | `wan` | platform `openwrt`: the netifd interface of the PPPoE session |
 | `wan6` | `wan6` | platform `openwrt`: the netifd interface of DHCPv6 on the session |
 | `port` | platform | the Half-Bridge port (`lan4`, `eth0.2.0`, `eth2`) |
@@ -29,6 +29,8 @@ for the platform `openwrt`.
 Platform settings: `realtek-luna`: `switch_port` (0), `wan_index` (0).
 `econet-en7523`: `phy` (15), `run` (command prefix of the stock tools),
 `ready_file`.
+`nijika-luna`: `management` (`192.168.1.1/24`, the address of the stick that
+stays reachable on the port), `session_dir` (`/var/run/nijika`).
 
 A changed setting restarts the service (`procd` reload trigger).
 
