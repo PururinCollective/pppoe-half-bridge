@@ -19,7 +19,7 @@ hb_config
 
 # one file per chain, one rule per line, as iptables -S prints them
 iptables() {
-	[ "$1 $2" = "-w 10" ] || echo "FAIL  iptables does not wait for the lock: $*"
+	[ "$1 $2" = "-w 10" ] || { echo "FAIL  iptables does not wait for the lock: $*"; : > "$W/nowait"; }
 	shift 2
 	local op=$1 c=$2 r
 	shift 2
@@ -76,7 +76,7 @@ cp "$W/c.INPUT" "$W/before"
 iptables_calls=$(ls -i "$W/c.INPUT")
 hb_chain "$PF_IPT" HALFBRIDGE_IN INPUT sig "-i eth0 -j DROP"
 eq "a second check changes nothing" "$(cat "$W/c.INPUT") $(ls -i "$W/c.INPUT")" "$want $iptables_calls"
-iptables -D INPUT -j HALFBRIDGE_IN
+iptables -w 10 -D INPUT -j HALFBRIDGE_IN
 hb_chain "$PF_IPT" HALFBRIDGE_IN INPUT sig "-i eth0 -j DROP"
 eq "the jump comes back, the rule stays first" "$(cat "$W/c.INPUT")" "$want"
 
@@ -86,6 +86,10 @@ ip() { case "$*" in *"rule show"*|*"route show"*) ;; "rule del"*|*" rule del"*) 
 hb_routes4 ppp0 100.64.0.3/32
 eq "route to the router" "$(grep -c '^route replace 100.64.0.3/32 dev eth0 table 2700 src 198.51.100.1$' "$W/ip")" 1
 eq "default route" "$(grep -c '^route replace default dev ppp0 table 2700$' "$W/ip")" 1
+
+nl_ip -6 addr add fe80::1/64 dev eth0 nodad
+eq "no nodad for the ip of busybox" "$(tail -n 1 "$W/ip")" "-6 addr add fe80::1/64 dev eth0"
+eq "iptables always waits for its lock" "$(ls "$W/nowait" 2>/dev/null)" ""
 
 echo "$n checks, $fails failed"
 [ "$fails" = 0 ]

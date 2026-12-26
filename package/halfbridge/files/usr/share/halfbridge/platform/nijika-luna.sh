@@ -107,7 +107,15 @@ pf_detach() {
 # ip. The port has the management address too, and the kernel would take that
 # one for its ICMP errors to the router (Packet Too Big). A router with the
 # same subnet on its LAN drops those, so its route names the gateway address.
+# The ip of busybox does not know nodad: the kernel gets it by a setting.
 nl_ip() {
+	case "$*" in
+	"-6 addr add "*" dev $HB_PORT nodad")
+		hb_sysctl6 "$HB_PORT" accept_dad 0
+		hb_sysctl6 "$HB_PORT" dad_transmits 0
+		ip "$1" "$2" "$3" "$4" "$5" "$6"
+		return ;;
+	esac
 	case "$1 $2 $4 $5" in
 	"route replace dev $HB_PORT") ip "$@" src "$HB_ADDR" ;;
 	*) ip "$@" ;;
