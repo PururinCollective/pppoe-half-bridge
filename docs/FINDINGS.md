@@ -215,3 +215,27 @@ Details, the PPE MTU fault and the requirements for line rate:
   RouterOS 7.25.3 CHR as client and as reference server.
 * The generic OpenWrt platform of this project (`platform openwrt`) on a
   device. It was tested in network namespaces only (tests/netns_test.sh).
+
+## 9. Nijika Luna (platform `nijika-luna`)
+
+Own firmware for GPON sticks with the Realtek RTL9602C: Linux 6.18, busybox,
+pppd 2.5.5, no OpenWrt and no stock stack. C backend. Tested 2026-12-27 on an
+HSGQ M110, Lab OLT, MikroTik as PPPoE server, a PC as the router (namespace
+with macvlan), all over the CPU.
+
+| Item | Result |
+|---|---|
+| DHCP, ping, 1492 bytes without fragments, HTTPS | passed |
+| TCP, 4 streams | 88 Mbit/s up, 90 Mbit/s down |
+| Router off and on | same address, the session stays |
+| Session ended without a PADT | the server gave the next session another address |
+
+* `ip` of busybox takes routing tables up to 1023: set `table`, the default
+  2700 does not work.
+* pppd 2.5.5 runs its scripts by a file number: `$0` is not the name of the
+  script. ip-up and ip-down need a file each.
+* The port is the only way to the management address of the stick. The adapter
+  puts a rule for that address ahead of `HALFBRIDGE_IN`, sends its subnet to
+  the main table (proxy ARP answers for the other hosts there otherwise), and
+  leaves the link on. A router hears of a new address at its next renewal.
+* Not tested: `use_reconfigure`, a routed subnet, IPv6 (no DHCPv6 client).
