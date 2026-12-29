@@ -66,7 +66,9 @@ pf_session() {
 pf_delegated() {
 	local now
 	now=$(date +%s)
-	S6_PD=2001:db8:1200::/56 S6_PREF=$((now + 1800)) S6_VALID=$((now + 3600)) S6_DNS=2620:fe::fe S6_ADDR=""
+	S6_PD=2001:db8:1200::/56 S6_PREF=$((now + 1800)) S6_VALID=$((now + 3600)) S6_DNS=${HBT_dns6-2620:fe::fe} S6_ADDR=$HBT_addr6
+	S6_RA=$HBT_ra6 S6_RA_PREF=$((now + 900)) S6_RA_VALID=$((now + 1200))
+	[ -z "$HBT_no_pd" ] || S6_PD=""
 }
 pf_event() { :; }
 pf_attach() { :; }
@@ -92,7 +94,7 @@ ip addr add 100.64.0.3 peer 10.0.0.1 dev ppptest
 ip link add hbport type veth peer name router0
 ip link set hbport master brtest && ip link set hbport up
 
-unshare -n sleep 120 &
+unshare -n sleep 200 &
 RP=$!
 sleep 0.5
 ip link set router0 netns "$RP"
@@ -154,6 +156,52 @@ check "table: the routed subnet to the port" "$(ip route show table 2700)" '203.
 out=$(rns timeout 10 busybox udhcpc6 -i router0 -f -q -n -d -r no -s "$W/dhcp.sh" 2>/dev/null)
 check "5 addresses: a /59 of the /56 to each router" "$out" 'ipv6prefix=2001:0\?db8:12[0-9a-f:]*/59'
 stop
+
+# the ucode service reads the advertisement itself, these come from the adapter
+if [ "$BACKEND" = c ]; then
+	unset HBT_subnet
+	# udhcpc6 of busybox writes the name server in the variable of the address
+	export HBT_dns6=
+	ask6() { rns timeout 10 busybox udhcpc6 -i router0 -f -q -n -d -s "$W/dhcp.sh" 2>/dev/null; }
+
+	echo "--- $BACKEND: the ISP announces a /64 beside the prefix"
+	rm -rf "$HB_DIR"/*
+	export HBT_ra6=2001:db8:77:5::/64
+	start
+	out=$(ask6)
+	check "IA_NA: an address of the /64" "$out" '^ipv6=2001:0*db8:0*77:0*5:ffff:ffff:ffff:fffe$'
+	check "the prefix stays whole" "$out" '/56$'
+	check "the /64 on the port" "$(ip -6 route show table 2700)" '2001:db8:77:5::/64 dev hbport'
+	check "rule: to the /64" "$(ip -6 rule show)" 'to 2001:db8:77:5::/64 lookup 2700'
+	check "own address for ICMPv6 errors" "$(ip -6 -o addr show dev hbport)" 'inet6 2001:db8:77:5:ffff:ffff:ffff:ff00/128'
+	rns ip -6 addr add 2001:db8:77:5:ffff:ffff:ffff:fffe/128 dev router0
+	check "the router answers there, by NDP on the port" "$(ping -6 -c 2 -W 2 -I 2001:db8:77:5:ffff:ffff:ffff:ff00 2001:db8:77:5:ffff:ffff:ffff:fffe 2>&1)" ' 0% packet loss'
+	check "router: makes no route to the /64 of its own" "$(rns ip -6 route show 2001:db8:77:5::/64)x" '^x$'
+	check "router: an address of its own from the advertisement" "$(rns ip -6 -o addr show dev router0)" '2001:db8:77:5:.*/64 scope global dynamic'
+	stop
+	check "stop: the own address is gone" "$(ip -6 -o addr show dev hbport | grep -c ff00)" '^0$'
+
+	echo "--- $BACKEND: the ISP gives an address and a prefix"
+	rm -rf "$HB_DIR"/*
+	export HBT_ra6="" HBT_addr6=2001:db8:99::1234
+	start
+	out=$(ask6)
+	check "IA_NA: the address of the ISP" "$out" '^ipv6=2001:0*db8:0*99:.*:1234$'
+	check "the whole prefix beside it" "$out" '/56$'
+	check "the address on the port" "$(ip -6 route show table 2700)" '2001:db8:99::1234 dev hbport'
+	stop
+
+	echo "--- $BACKEND: the ISP only announces a /64"
+	rm -rf "$HB_DIR"/*
+	export HBT_ra6=2001:db8:77:5::/64 HBT_addr6="" HBT_no_pd=1
+	start
+	out=$(ask6)
+	check "the /64 is the prefix" "$out" 'ipv6prefix=2001:0*db8:0*77:0*5:.*/64$'
+	check "IA_NA: an address of it" "$out" '^ipv6=2001:0*db8:0*77:0*5:ffff:ffff:ffff:fffe$'
+	sleep 1
+	check "routed to the router" "$(ip -6 route show table 2700)" '2001:db8:77:5::/64 via fe80::'
+	stop
+fi
 
 kill "$RP" 2>/dev/null
 echo "$n checks, $fails failed"

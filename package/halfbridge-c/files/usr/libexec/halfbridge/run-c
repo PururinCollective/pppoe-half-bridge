@@ -56,13 +56,14 @@ RENEW_MAX=16			# FORCERENEW targets of nbdhcpd, the others: link off and on
 BOUNCE=4			# seconds the link stays off
 
 ST=down PPP="" WANIP="" GW="" MTU="" DNS="" POOL="" SINCE="" P6="" P6LEN=""
+W6="" A6=""
 DHCPSIG="" DHCP6SIG="" LINK="" DHCP_EXTRA=""
 RENEW_AT="" RENEW_MACS="" RENEW_IPS=""
 
 state_load() {
 	[ -f "$STATE" ] || return 0
 	while IFS='=' read -r k v; do
-		case "$k" in ST|PPP|WANIP|GW|MTU|POOL|SINCE|P6|P6LEN) eval "$k=\$v" ;; esac
+		case "$k" in ST|PPP|WANIP|GW|MTU|POOL|SINCE|P6|P6LEN|W6|A6) eval "$k=\$v" ;; esac
 	done < "$STATE"
 }
 
@@ -70,6 +71,7 @@ state_save() {
 	{
 		echo "ST=$ST"; echo "PPP=$PPP"; echo "WANIP=$WANIP"; echo "GW=$GW"; echo "MTU=$MTU"
 		echo "POOL=$POOL"; echo "SINCE=$SINCE"; echo "P6=$P6"; echo "P6LEN=$P6LEN"
+		echo "W6=$W6"; echo "A6=$A6"
 	} > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
 	status_json
 }
@@ -226,7 +228,7 @@ v6_stop() {
 	[ -z "$P6" ] || hb_log "IPv6: $P6 no longer on $HB_PORT"
 	hb_unroute6
 	hb_fw6_drop
-	P6="" P6LEN=""
+	P6="" P6LEN="" W6="" A6=""
 	rm -f "$LEASES6" "$LIFE6"
 }
 
@@ -235,14 +237,22 @@ v6_stop() {
 # only moves the ends of the lifetimes, which the running server reads again
 # on SIGHUP (a restart sends the last router advertisement and takes the
 # routes away).
+# The address of the router (IA_NA): the one the ISP gave by DHCPv6, else one
+# of the /64 the ISP announces on the session, else one of the prefix. An ISP
+# that only announces a /64 routes it to the session: that one is the prefix.
 v6_sync() {
-	local p="" n=0 a args pid life="" extra="" duid ll
+	local p="" n=0 a args pid life="" ends extra="" duid ll w="" own="" now
+	now=$(date +%s)
 	if [ "$HB_IPV6" = 1 ]; then
 		pf_delegated
 		p=$S6_PD
 	fi
 	case "$p" in *:*/*) ;; *) p="" ;; esac
-	if [ -z "$p" ] || [ "${S6_VALID:-0}" -le "$(date +%s)" ]; then
+	case "$S6_RA" in *:*/64) [ "${S6_RA_VALID:-0}" -le "$now" ] || w=$S6_RA ;; esac
+	if { [ -z "$p" ] || [ "${S6_VALID:-0}" -le "$now" ]; } && [ -n "$w" ]; then
+		p=$w S6_PREF=$S6_RA_PREF S6_VALID=$S6_RA_VALID w=""
+	fi
+	if [ -z "$p" ] || [ "${S6_VALID:-0}" -le "$now" ]; then
 		[ -z "$P6" ] || v6_stop
 		return 0
 	fi
@@ -256,15 +266,25 @@ v6_sync() {
 		for a in $POOL; do n=$((n + 1)); done
 		P6LEN=$(hb_part_len "$P6LEN" "$n")
 	fi
-	hb_routes6 "$PPP" "$P6" - - -
-	hb_fw6 "$PPP" "$MTU" - "$P6"
+	# a /64 inside the prefix goes to the router with it
+	[ -z "$w" ] || ! hb_ip6_in "$P6" "${w%/*}" || w=""
+	a=$S6_ADDR
+	[ -n "$(hb_ip6_expand "$a")" ] || a=""
+	[ "$w" = "$W6" ] || [ -z "$w" ] || hb_log "IPv6: $w of the ISP for the address of the router"
+	W6=$w A6=$a
+	[ -z "$w" ] || own=$(hb_ip6_own "$w")
+	hb_routes6 "$PPP" "$P6" "${w:--}" "${a:--}" "${own:--}"
+	# shellcheck disable=SC2086
+	hb_fw6 "$PPP" "$MTU" "${own:--}" "$P6" $w ${a:+$a/128}
 	args="-i $HB_PORT -s $HB_LL -p $P6 -L $P6LEN -u $LIFE6 -t $HB_LEASE -l $LEASES6 -T $HB_TABLE"
 	[ -z "$HB_SUBNET" ] || args="$args -k $PINS6 -P"
 	for a in $(hb_dns6 $S6_DNS); do args="$args -d $a"; done
 	[ "${MTU:-1500}" -ge 1500 ] || args="$args -m $MTU"
 	[ "$HB_RECONF" = 1 ] && args="$args -r $KEYS6"
-	if [ "$(cat "$LIFE6" 2>/dev/null)" != "$S6_PREF $S6_VALID" ]; then
-		echo "$S6_PREF $S6_VALID" > "$LIFE6"
+	args="$args${w:+ -w $w}${a:+ -a $a}"
+	ends="$S6_PREF $S6_VALID${w:+ $S6_RA_PREF $S6_RA_VALID}"
+	if [ "$(cat "$LIFE6" 2>/dev/null)" != "$ends" ]; then
+		echo "$ends" > "$LIFE6"
 		life=1
 	fi
 	if [ "$args" = "$DHCP6SIG" ] && pid=$(pid_of "$PIDF6"); then
@@ -410,6 +430,8 @@ status_json() {
 	json_add_boolean ipv6 "$HB_IPV6"
 	json_add_string prefix "$P6"
 	json_add_int part "${P6LEN:-0}"
+	json_add_string prefix64 "$W6"
+	json_add_string address6 "$A6"
 	json_add_array pool
 	for ip in $POOL; do json_add_string "" "$ip"; done
 	json_close_array

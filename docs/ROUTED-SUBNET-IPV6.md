@@ -97,11 +97,19 @@ clients drop a reply without one. The address it gets:
 
 | Source | C backend | ucode backend |
 |---|---|---|
-| The ISP announces a /64 on the session (RA) | not used | an address of that /64: `::ffff:ffff:ffff:fffe` for the first router, then down; or EUI-64 with `option ipv6_address 'eui64'` |
-| The ISP gives the ONT an address by DHCPv6 (IA_NA) | not used | that address, to the first router |
+| The ISP announces a /64 on the session (RA) | `::ffff:ffff:ffff:fffe` of that /64 for the first router, then down. The adapter gives the /64 | an address of that /64: `::ffff:ffff:ffff:fffe` for the first router, then down; or EUI-64 with `option ipv6_address 'eui64'` |
+| The ISP gives the ONT an address by DHCPv6 (IA_NA) | that address, to the first router | that address, to the first router |
 | Neither | the last but one address of the part of the router (`<part>:ffff:ffff:ffff:fffe` for a /64) | the same |
 
-With the /64 of the ISP, the ucode backend also announces that /64 on the
+The address of the ISP comes first, then the /64, then the prefix. The C
+backend takes both from the adapter (`S6_ADDR`, `S6_RA`); `nijika-luna` has them.
+
+**An ISP that only announces a /64**, without DHCPv6: the C backend delegates that
+/64 to the first router, with an address of it. The ISP routes the whole /64 to the
+session, so the router needs no NDP proxy for its LAN. The ucode backend gives
+an address only. Tested in network namespaces, not with an ISP.
+
+With the /64 of the ISP, both backends also announce that /64 on the
 port without the on-link flag and routes it there; the ONT takes
 `::ffff:ffff:ffff:ff00` of it for its ICMPv6 errors
 ([FINDINGS.md](FINDINGS.md), section 5). Each PPPoE session has a /64 of its

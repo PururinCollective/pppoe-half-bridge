@@ -106,10 +106,11 @@ zig cc -target aarch64-linux-musl -static -Os -s -Wall -Werror -Ipackage/halfbri
 | IPv6 prefix delegation, whole or in parts | yes | yes |
 | Static prefix part per DUID, same place in a new prefix | yes | yes |
 | IA_NA: an address of the delegated part of the router | yes | yes (fallback) |
-| IA_NA: the ISP /64 of the session (RA), `::ffff:ffff:ffff:fffe` and down | no | yes |
+| IA_NA: the ISP /64 of the session (RA), `::ffff:ffff:ffff:fffe` and down | yes, when the adapter gives it | yes |
 | IA_NA: EUI-64 of the router | no | yes |
-| IA_NA: the address the ISP gave by DHCPv6, to the first router | no | yes |
-| Own /128 for ICMPv6 errors | no | yes |
+| IA_NA: the address the ISP gave by DHCPv6, to the first router | yes, when the adapter gives it | yes |
+| IA_PD: the ISP /64 of the session, when the ISP delegates none | yes, when the adapter gives it | no |
+| Own /128 for ICMPv6 errors | with the /64 of the ISP | yes |
 | use-reconfigure (FORCERENEW, DHCPv6 Reconfigure) | yes | yes |
 | Lifetime update of the ISP lease without a restart | SIGHUP | in process |
-| Tested in network namespaces (tests/netns_test.sh) | 18 checks | 18 checks |
+| Tested in network namespaces (tests/netns_test.sh) | 33 checks | 18 checks |

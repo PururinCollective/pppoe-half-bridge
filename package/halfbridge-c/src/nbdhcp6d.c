@@ -14,6 +14,10 @@
  * section 2(a): option -T <table> puts the route of each delegated prefix
  * in that routing table. Without -T the routes go to the main table, as in
  * NijikaWrt. The agent reference line under the SPDX line.
+ * Modified 2026-12-30 for pppoe-half-bridge (Open PON Foundation), GPL-2.0
+ * section 2(a): options -w (the /64 the ISP announces on the session) and -a
+ * (the address the ISP gave by DHCPv6) for the address of a router, as in the
+ * ucode backend.
  *
  * IPv6 of LAN1: router advertisements (RFC 4861) and a DHCPv6 server for
  * prefix delegation (RFC 8415, IA_PD) that gives the prefix this device
@@ -24,7 +28,8 @@
  *            [-V <valid until>] [-R <preferred until>] [-u <lifetime file>]
  *            [-t <lease seconds>] [-d <dns server> ...] [-m <mtu>]
  *            [-l <lease file>] [-k <pin file>] [-P]
- *            [-r <key file> [-f <DUID>=<link-local> ...]] [-T <table>] [-v]
+ *            [-r <key file> [-f <DUID>=<link-local> ...]] [-T <table>]
+ *            [-w <prefix/64>] [-a <address>] [-v]
  *
  * -s: the source address of the advertisements and the replies, the
  * gateway of the routers (on <ifname>, without DAD). -L: the length of a
@@ -32,7 +37,7 @@
  * to 64; at most 16 prefixes. -V, -R: the end of the valid and preferred
  * lifetimes of -p (epoch seconds) from the ISP; the delegated lifetimes
  * end there at the latest. -u: a file with "<preferred until> <valid
- * until>", read at start and again on SIGHUP: a renewal of the ISP lease
+ * until>", read at start and again on SIGHUP, and after them those of -w: a renewal of the ISP lease
  * moves the ends without a restart (a restart sends the last router
  * advertisement and takes the routes away). -P: the first prefix a client (DUID) is given
  * stays its prefix (static lease) for as long as the pin file exists; the
@@ -50,6 +55,14 @@
  * (<prefix>:ffff:ffff:ffff:fffe for a /64), outside the addresses a
  * router gives its LANs; the route of the prefix covers it. A client that
  * asks for an address only gets a prefix all the same.
+ *
+ * -w: the /64 the ISP announces on the session (RA). The address of a router
+ * is then one of it, <prefix>:ffff:ffff:ffff:fffe for the first and down for
+ * the others, and the delegated prefix stays whole for the LANs of the
+ * router. The advertisements carry the /64 on for a router that makes its own
+ * address, without the on-link flag: everything goes through this device.
+ * -a: the address the ISP gave this device by DHCPv6 (IA_NA). It goes to the
+ * first router as it is. The caller sets the routes of both.
  *
  * -r: Reconfigure (nijika.halfbridge.reconfigure, RFC 8415 18.3.11 and 20.4).
  * A client that sends Reconfigure Accept gets it in the Advertise, and in
@@ -98,6 +111,8 @@
 #define RA_LIFETIME	1800
 #define RA_MIN_DELAY	3		/* between two advertisements */
 #define MAX_RECONF	16
+#define SLAAC_VALID	3600		/* the longest lifetimes of -w in an advertisement */
+#define SLAAC_PREF	1800
 
 enum {
 	SOLICIT = 1, ADVERTISE, REQUEST, CONFIRM, RENEW, REBIND, REPLY,
@@ -144,6 +159,9 @@ static int npool, plen, dlen;
 static uint8_t base[16], server_ll[16], dns[MAX_DNS][16], mac[6], duid_self[10];
 static int ndns, mtu, ifindex;
 static long valid_until, pref_until;
+static uint8_t wan64[16], given[16];	/* -w and -a */
+static int has_wan64, has_given;
+static long wan_valid, wan_pref;	/* the ends of the lifetimes of -w, 0: not known */
 static unsigned lease_time = 300;
 static const char *ifname, *lease_file, *pin_file;
 static int autopin, verbose;
@@ -308,16 +326,15 @@ static struct slot *slot_choose(const uint8_t *d, int n, time_t now)
 	return NULL;
 }
 
-/* lifetimes of a delegated prefix: the lease time, at most to the end of
- * the lifetimes of the ISP */
-static void lifetimes(uint32_t *pref, uint32_t *valid)
+/* what is left of max seconds until the ends of the ISP, 0: no end */
+static void life_left(long pref_end, long valid_end, long pref_max, long valid_max, uint32_t *pref, uint32_t *valid)
 {
-	long wall = time(NULL), v = lease_time, p = lease_time;
+	long wall = time(NULL), v = valid_max, p = pref_max;
 
-	if (valid_until && valid_until - wall < v)
-		v = valid_until - wall;
-	if (pref_until && pref_until - wall < p)
-		p = pref_until - wall;
+	if (valid_end && valid_end - wall < v)
+		v = valid_end - wall;
+	if (pref_end && pref_end - wall < p)
+		p = pref_end - wall;
 	if (v < 0)
 		v = 0;
 	if (p < 0)
@@ -326,6 +343,13 @@ static void lifetimes(uint32_t *pref, uint32_t *valid)
 		p = v;
 	*valid = v;
 	*pref = p;
+}
+
+/* lifetimes of a delegated prefix: the lease time, at most to the end of
+ * the lifetimes of the ISP */
+static void lifetimes(uint32_t *pref, uint32_t *valid)
+{
+	life_left(pref_until, valid_until, lease_time, lease_time, pref, valid);
 }
 
 /* --- routes --------------------------------------------------------------- */
@@ -637,12 +661,25 @@ static void put_ia_pd(struct out *o, uint32_t iaid, const uint8_t *ia, int ia_le
 	opt_end(o, st);
 }
 
-/* the address of a client in its delegated prefix: every bit after the
- * prefix set, the last one clear */
-static void slot_addr(const struct slot *s, uint8_t *a)
+/* the address of a client: the one of the ISP for the first, else one of the
+ * /64 of the ISP, else one of its delegated prefix: every bit after the
+ * prefix set, the last one clear. Its lifetimes */
+static void slot_addr(const struct slot *s, uint8_t *a, uint32_t *pref, uint32_t *valid)
 {
 	int i;
 
+	lifetimes(pref, valid);
+	if (has_given && s == pool) {
+		memcpy(a, given, 16);
+		return;
+	}
+	if (has_wan64) {
+		life_left(wan_pref, wan_valid, lease_time, lease_time, pref, valid);
+		memcpy(a, wan64, 8);
+		memset(a + 8, 0xff, 7);
+		a[15] = 0xfe - (s - pool);
+		return;
+	}
 	memcpy(a, s->pfx, 16);
 	for (i = dlen; i < 127; i++)
 		a[i / 8] |= 0x80 >> (i % 8);
@@ -659,10 +696,8 @@ static void put_ia_na(struct out *o, const uint8_t *na, int na_len, const struct
 	int st = opt_begin(o, O_IA_NA), sp;
 
 	memset(a, 0, sizeof(a));
-	if (s) {
-		lifetimes(&pref, &valid);
-		slot_addr(s, a);
-	}
+	if (s)
+		slot_addr(s, a, &pref, &valid);
 	putb(o, na, 4);
 	put32(o, s ? pref / 2 : 0);
 	put32(o, s ? pref / 5 * 4 : 0);
@@ -1017,6 +1052,20 @@ static void send_ra(int fd, unsigned lifetime)
 	put8(&o, 1);			/* source link-layer address */
 	put8(&o, 1);
 	putb(&o, mac, 6);
+	if (has_wan64) {
+		uint32_t pref = 0, valid = 0;
+
+		if (lifetime)
+			life_left(wan_pref, wan_valid, SLAAC_PREF, SLAAC_VALID, &pref, &valid);
+		put8(&o, 3);		/* prefix information */
+		put8(&o, 4);
+		put8(&o, 64);
+		put8(&o, 0x40);		/* addresses, not on this link */
+		put32(&o, valid);
+		put32(&o, pref);
+		put32(&o, 0);
+		putb(&o, wan64, 16);
+	}
 	if (mtu) {
 		put8(&o, 5);
 		put8(&o, 1);
@@ -1113,16 +1162,22 @@ static void on_signal(int sig)
 /* the ends of the lifetimes of the ISP from the -u file */
 static void load_lifetimes(void)
 {
-	long p, v;
+	long p, v, wp, wv;
+	int n;
 	FILE *f;
 
 	if (!life_file || !(f = fopen(life_file, "r")))
 		return;
-	if (fscanf(f, "%ld %ld", &p, &v) == 2 && p >= 0 && v >= p) {
+	n = fscanf(f, "%ld %ld %ld %ld", &p, &v, &wp, &wv);
+	if (n >= 2 && p >= 0 && v >= p) {
 		if (p != pref_until || v != valid_until)
 			logmsg(LOG_INFO, "lifetimes of the prefix: preferred until %ld, valid until %ld", p, v);
 		pref_until = p;
 		valid_until = v;
+	}
+	if (n == 4 && wp >= 0 && wv >= wp) {
+		wan_pref = wp;
+		wan_valid = wv;
 	}
 	fclose(f);
 }
@@ -1133,7 +1188,8 @@ static void usage(void)
 		"usage: nbdhcp6d -i <ifname> -s <link-local> -p <prefix/len> [-L <delegated len>]\n"
 		"                [-V <valid until>] [-R <preferred until>] [-u <lifetime file>] [-t <lease s>]\n"
 		"                [-d <dns> ...] [-m <mtu>] [-l <lease file>] [-k <pin file>] [-P]\n"
-		"                [-r <key file> [-f <DUID>=<link-local> ...]] [-T <table>] [-v]\n");
+		"                [-r <key file> [-f <DUID>=<link-local> ...]] [-T <table>]\n"
+		"                [-w <prefix/64>] [-a <address>] [-v]\n");
 	exit(2);
 }
 
@@ -1145,10 +1201,10 @@ int main(int argc, char **argv)
 	uint8_t pkt[PKT_MAX];
 	char pb[INET6_ADDRSTRLEN + 4], *eq;
 	time_t now, next_ra, last_ra = 0;
-	int c, i, fd, rfd, ra_count = 0;
+	int c, i, n, fd, rfd, ra_count = 0;
 	struct target *t;
 
-	while ((c = getopt(argc, argv, "i:s:p:L:V:R:u:t:d:m:l:k:Pr:f:T:v")) != -1) {
+	while ((c = getopt(argc, argv, "i:s:p:L:V:R:u:t:d:m:l:k:Pr:f:T:w:a:v")) != -1) {
 		switch (c) {
 		case 'i': ifname = optarg; break;
 		case 's':
@@ -1195,6 +1251,16 @@ int main(int argc, char **argv)
 			ntargets++;
 			break;
 		case 'T': rtable = optarg; break;
+		case 'w':
+			if (prefix_parse(optarg, wan64, &n) || n != 64)
+				usage();
+			has_wan64 = 1;
+			break;
+		case 'a':
+			if (inet_pton(AF_INET6, optarg, given) != 1)
+				usage();
+			has_given = 1;
+			break;
 		case 'v': verbose = 1; break;
 		default: usage();
 		}

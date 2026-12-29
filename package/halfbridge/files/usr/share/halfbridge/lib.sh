@@ -250,6 +250,13 @@ hb_ip6_in() {
 	[ "$(echo "$p" | cut -c1-"$l")" = "$(echo "$a" | cut -c1-"$l")" ]
 }
 
+# hb_ip6_own <prefix/64>: the address of this device in the /64 of the ISP,
+# ::ffff:ffff:ffff:ff00, below those of the routers. As ip prints it.
+hb_ip6_own() {
+	hb_ip6_expand "${1%/*}" | sed -e 's/^\(....\)\(....\)\(....\)\(....\).*/\1:\2:\3:\4:ffff:ffff:ffff:ff00/' \
+		-e 's/^0*\([^:]\)/\1/' -e 's/:00*\([^:]\)/:\1/g' -e 's/:0\(:0\)\{1,2\}:/::/'
+}
+
 # --- state -------------------------------------------------------------------
 
 hb_put() { # <file> <value>: written when it differs
@@ -421,6 +428,8 @@ hb_routes6() {
 	for dev in "$HB_BRIDGE" "$ppp"; do
 		ip -6 -o addr show dev "$dev" scope global 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "inet6") print $(i + 1) }' |
 		while read -r m; do
+			# the port itself, on a device without a bridge
+			[ "$dev" = "$HB_PORT" ] && [ "${m%/*}" = "$own" ] && continue
 			for l in $list; do
 				hb_ip6_in "$l" "${m%/*}" && { $PF_IP -6 addr del "$m" dev "$dev" 2>/dev/null; break; }
 			done

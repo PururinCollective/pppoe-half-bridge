@@ -17,7 +17,7 @@ sourced by `lib.sh` (`hb_config`). `platform auto` takes `realtek-luna` when
 | `pf_defaults` | `PF_PORT`, `PF_BRIDGE` (defaults of the port and the bridge), `PF_FW` (`iptables` or `nft`), `PF_IP`, `PF_IPT`, `PF_IP6T` (commands; a chroot runner may come first) |
 | `pf_ready` | 0 when the stack that holds the session is up and the port exists |
 | `pf_session` | `S_UP` (1: up), `S_PPP`, `S_IP` (may be empty after the swap when the stack keeps no file of it), `S_GW`, `S_MTU`, `S_DNS` |
-| `pf_delegated` | `S6_PD` (prefix/length), `S6_PREF`, `S6_VALID` (ends of the lifetimes, epoch seconds), `S6_DNS`, `S6_ADDR` (IA_NA of the ISP) |
+| `pf_delegated` | `S6_PD` (prefix/length), `S6_PREF`, `S6_VALID` (ends of the lifetimes, epoch seconds), `S6_DNS`, `S6_ADDR` (IA_NA of the ISP). Optional, C backend: `S6_RA` (the /64 the ISP announces on the session), `S6_RA_PREF`, `S6_RA_VALID` |
 | `pf_link on\|off` | the link of the port, as the router sees it (PHY or switch port) |
 | `pf_bridge_leave`, `pf_bridge_join` | the port out of and into `HB_BRIDGE` |
 | `pf_event` | prints `down` once after the end of a session (optional) |

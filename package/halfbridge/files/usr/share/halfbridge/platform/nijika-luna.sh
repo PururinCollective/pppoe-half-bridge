@@ -19,7 +19,9 @@
 #
 # The DHCPv6 client of the firmware writes the file prefix, and removes it when
 # there is none: PD=<prefix/length>, PREF= and VALID=<ends of the lifetimes,
-# epoch seconds>, DNS=<server> <server>.
+# epoch seconds>, DNS=<server> <server>. Beside it, when the ISP has them:
+# ADDR=<address of IA_NA>, and RA=<the /64 of its router advertisement>,
+# RAPREF= and RAVALID=. An ISP without a prefix has RA= only.
 #
 # The stick has one host port and no LAN bridge. Its management address stays
 # on that port, reachable from its own subnet, beside the gateway address.
@@ -69,7 +71,7 @@ pf_session() {
 
 pf_delegated() {
 	local k v
-	S6_PD="" S6_PREF="" S6_VALID="" S6_DNS="" S6_ADDR=""
+	S6_PD="" S6_PREF="" S6_VALID="" S6_DNS="" S6_ADDR="" S6_RA="" S6_RA_PREF="" S6_RA_VALID=""
 	[ -f "$NL_DIR/prefix" ] || return 0
 	while IFS='=' read -r k v; do
 		case "$k" in
@@ -77,11 +79,18 @@ pf_delegated() {
 		PREF) S6_PREF=$v ;;
 		VALID) S6_VALID=$v ;;
 		DNS) S6_DNS=$v ;;
+		ADDR) S6_ADDR=$v ;;
+		RA) S6_RA=$v ;;
+		RAPREF) S6_RA_PREF=$v ;;
+		RAVALID) S6_RA_VALID=$v ;;
 		esac
 	done < "$NL_DIR/prefix"
 	# S6_VALID and S6_PREF go into a calculation
 	case "$S6_PREF$S6_VALID" in ''|*[!0-9]*) S6_PD="" S6_PREF="" S6_VALID="" ;; esac
 	[ -n "$(hb_ip6_expand "${S6_PD%/*}")" ] || S6_PD=""
+	case "$S6_RA_PREF$S6_RA_VALID" in ''|*[!0-9]*) S6_RA="" S6_RA_PREF="" S6_RA_VALID="" ;; esac
+	[ -n "$(hb_ip6_expand "${S6_RA%/*}")" ] || S6_RA=""
+	[ -n "$(hb_ip6_expand "$S6_ADDR")" ] || S6_ADDR=""
 	nl_leases6
 	return 0
 }
@@ -95,10 +104,10 @@ pf_delegated() {
 nl_sid() { sed -n '2s/ .*//p' /proc/net/pppoe 2>/dev/null; }
 
 nl_leases6() {
-	local pd sid
-	[ -n "$S6_PD" ] && [ ! -s "$HB_DIR/leases6" ] && [ -f "$HB_DIR/keep6" ] || return 0
+	local pd sid now=${S6_PD:-$S6_RA}
+	[ -n "$now" ] && [ ! -s "$HB_DIR/leases6" ] && [ -f "$HB_DIR/keep6" ] || return 0
 	read -r pd sid < "$HB_DIR/keep6"
-	[ "$pd" != "$S6_PD" ] || [ "$sid" = "$(nl_sid)" ] ||
+	[ "$pd" != "$now" ] || [ "$sid" = "$(nl_sid)" ] ||
 		tail -n +2 "$HB_DIR/keep6" > "$HB_DIR/leases6"
 }
 
@@ -106,7 +115,7 @@ nl_leases6() {
 nl_keep6() {
 	[ -s "$HB_DIR/leases6" ] && [ -f "$NL_DIR/prefix" ] || return 0
 	[ ! -f "$HB_DIR/keep6" ] || [ "$HB_DIR/leases6" -nt "$HB_DIR/keep6" ] || return 0
-	{ echo "$(sed -n 's/^PD=//p' "$NL_DIR/prefix") $(nl_sid)"; cat "$HB_DIR/leases6"; } > "$HB_DIR/keep6.new" &&
+	{ echo "$(sed -n -e 's/^PD=//p' -e 's/^RA=//p' "$NL_DIR/prefix" | head -n 1) $(nl_sid)"; cat "$HB_DIR/leases6"; } > "$HB_DIR/keep6.new" &&
 		mv "$HB_DIR/keep6.new" "$HB_DIR/keep6"
 }
 

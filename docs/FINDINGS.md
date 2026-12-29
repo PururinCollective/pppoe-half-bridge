@@ -176,7 +176,8 @@ The fix, in both backends of this project:
   the router addresses, so Packet Too Big leaves from a global address. From
   `ppp<n>` only ICMPv6 and replies reach that address (the stock INPUT policy
   is ACCEPT). Without a /64 of the ISP there is no such address; the MSS still
-  covers TCP. This needs the ucode backend (it reads the RA of the ISP).
+  covers TCP. The ucode backend reads the RA of the ISP itself, the C backend
+  needs an adapter that does.
 
 Result on the unit: the PC got `Packet too big: mtu=1492` from that address,
 the CDN upload went through, the MSS seen from those sites became 1432.
@@ -200,7 +201,7 @@ Details, the PPE MTU fault and the requirements for line rate:
 |---|---|---|---|
 | Routes | main table, `to` rules | table 2700, `iif` and `to` rules | table 2700 on both backends (`nbdhcp6d -T`) |
 | FORCERENEW without a nonce | not sent, link off and on | sent unsigned | not sent, link off and on (RFC 3203 section 4) |
-| ISP /64 by RA for the router address | no | yes | ucode backend |
+| ISP /64 by RA for the router address | no | yes | ucode backend; C backend with `S6_RA` of the adapter |
 | Own /128 for ICMPv6 errors | no | yes | ucode backend |
 | EUI-64 router address | no | yes (`ipv6_address eui64`) | ucode backend |
 | MSS | clamp-to-PMTU toward `ppp<n>` | `--set-mss` both ways | `--set-mss` both ways |

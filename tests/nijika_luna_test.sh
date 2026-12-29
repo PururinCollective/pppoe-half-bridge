@@ -64,6 +64,16 @@ pf_delegated; eq "prefix" "$S6_PD $S6_PREF $S6_VALID $S6_DNS" "2001:db8:1200::/5
 printf 'PD=2001:db8:1200::/56\nPREF=1000\nVALID=a[$(id)]\n' > "$W/prefix"; pf_delegated; eq "lifetime is no number" "$S6_PD$S6_VALID" ""
 printf 'PD=$(id)/56\nPREF=1000\nVALID=2000\n' > "$W/prefix"; pf_delegated; eq "not a prefix" "$S6_PD" ""
 
+printf 'PD=2001:db8:1200::/56\nPREF=1000\nVALID=2000\nADDR=2001:db8:9::4\nRA=2001:db8:5::/64\nRAPREF=30\nRAVALID=40\n' > "$W/prefix"
+pf_delegated; eq "address and /64 of the ISP" "$S6_ADDR $S6_RA $S6_RA_PREF $S6_RA_VALID" "2001:db8:9::4 2001:db8:5::/64 30 40"
+printf 'RA=2001:db8:5::/64\nRAPREF=30\nRAVALID=40\n' > "$W/prefix"
+pf_delegated; eq "only a /64" "$S6_PD-$S6_ADDR-$S6_RA" "--2001:db8:5::/64"
+printf 'ADDR=$(id)\nRA=2001:db8:5::/64\nRAPREF=30\nRAVALID=x\n' > "$W/prefix"
+pf_delegated; eq "not an address, lifetime is no number" "$S6_ADDR$S6_RA" ""
+eq "own address" "$(hb_ip6_own 2001:db8:0:5::/64)" 2001:db8:0:5:ffff:ffff:ffff:ff00
+eq "own address, two groups of 0" "$(hb_ip6_own 2001:db8::/64)" 2001:db8::ffff:ffff:ffff:ff00
+eq "own address, three" "$(hb_ip6_own 2001::/64)" 2001::ffff:ffff:ffff:ff00
+
 # the leases of the session before, for the same prefix only
 session=0000001A
 sed() { case "$*" in *"/proc/net/pppoe"*) echo "$session" ;; *) command sed "$@" ;; esac; }
