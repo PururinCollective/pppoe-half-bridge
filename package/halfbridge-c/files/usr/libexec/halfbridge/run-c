@@ -285,8 +285,8 @@ v6_sync() {
 	for a in $(hb_dns6 $S6_DNS); do args="$args -d $a"; done
 	[ "${MTU6:-1500}" -ge 1500 ] || args="$args -m $MTU6"
 	[ "$HB_RECONF" = 1 ] && args="$args -r $KEYS6"
-	args="$args${w:+ -w $w}${a:+ -a $a}"
-	ends="$S6_PREF $S6_VALID${w:+ $S6_RA_PREF $S6_RA_VALID}"
+	args="$args${W6:+ -w $W6}${A6:+ -a $A6}"
+	ends="$S6_PREF $S6_VALID${W6:+ $S6_RA_PREF $S6_RA_VALID}"
 	if [ "$(cat "$LIFE6" 2>/dev/null)" != "$ends" ]; then
 		echo "$ends" > "$LIFE6"
 		life=1

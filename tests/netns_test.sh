@@ -66,7 +66,7 @@ pf_session() {
 pf_delegated() {
 	local now
 	now=$(date +%s)
-	S6_PD=2001:db8:1200::/56 S6_PREF=$((now + 1800)) S6_VALID=$((now + 3600)) S6_DNS=${HBT_dns6-2620:fe::fe} S6_ADDR=$HBT_addr6
+	S6_PD=2001:db8:1200::/56 S6_PREF=$((now + 1800)) S6_VALID=$((now + 3600)) S6_DNS=2620:fe::fe S6_ADDR=$HBT_addr6
 	S6_RA=$HBT_ra6 S6_RA_PREF=$((now + 900)) S6_RA_VALID=$((now + 1200))
 	[ -z "$HBT_no_pd" ] || S6_PD=""
 }
@@ -160,8 +160,6 @@ stop
 # the ucode service reads the advertisement itself, these come from the adapter
 if [ "$BACKEND" = c ]; then
 	unset HBT_subnet
-	# udhcpc6 of busybox writes the name server in the variable of the address
-	export HBT_dns6=
 	ask6() { rns timeout 10 busybox udhcpc6 -i router0 -f -q -n -d -s "$W/dhcp.sh" 2>/dev/null; }
 
 	echo "--- $BACKEND: the ISP announces a /64 beside the prefix"
