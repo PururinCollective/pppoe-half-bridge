@@ -33,6 +33,8 @@
 pf_defaults() {
 	# no bridge: the port itself has the LAN address (hb_lan4)
 	PF_PORT=eth0 PF_BRIDGE=eth0 PF_FW=iptables PF_IPT=nl_ipt PF_IP6T=nl_ip6t PF_IP=nl_ip
+	# the kernel has no connection tracking: there is no NAT and no SPI
+	PF_CONNTRACK=0
 	NL_MGMT=$(hb_get management)
 	[ -n "$NL_MGMT" ] || NL_MGMT=192.168.1.1/24
 	NL_DIR=$(hb_get session_dir)

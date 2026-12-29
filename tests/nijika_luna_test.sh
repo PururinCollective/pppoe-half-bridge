@@ -111,6 +111,15 @@ hb_routes4 ppp0 100.64.0.3/32
 eq "route to the router" "$(grep -c '^route replace 100.64.0.3/32 dev eth0 table 2700 src 198.51.100.1$' "$W/ip")" 1
 eq "default route" "$(grep -c '^route replace default dev ppp0 table 2700$' "$W/ip")" 1
 
+# IPv6 with an own address: no rule that needs connection tracking, and a second round writes nothing
+ip6tables() { iptables "$@"; }
+echo "-P INPUT DROP" > "$W/c.INPUT"; echo "-P FORWARD DROP" > "$W/c.FORWARD"
+hb_fw6 ppp0 1492 2001:db8:5::ff00 2001:db8:1200::/56
+eq "IPv6 rules without conntrack" "$(grep -c conntrack "$W/c.HALFBRIDGE6_IN") $(grep -c 'ppp0 -d 2001:db8:5::ff00' "$W/c.HALFBRIDGE6_IN")" "0 2"
+before=$(ls -i "$W/c.HALFBRIDGE6_IN"; cat "$W/c.HALFBRIDGE6_IN"); touch -d @1 "$W/c.HALFBRIDGE6_IN"
+hb_fw6 ppp0 1492 2001:db8:5::ff00 2001:db8:1200::/56
+eq "a second round does not write them again" "$(date -r "$W/c.HALFBRIDGE6_IN" +%s) $(ls -i "$W/c.HALFBRIDGE6_IN"; cat "$W/c.HALFBRIDGE6_IN")" "1 $before"
+
 nl_ip -6 addr add fe80::1/64 dev eth0 nodad
 eq "no nodad for the ip of busybox" "$(tail -n 1 "$W/ip")" "-6 addr add fe80::1/64 dev eth0"
 eq "iptables always waits for its lock" "$(ls "$W/nowait" 2>/dev/null)" ""

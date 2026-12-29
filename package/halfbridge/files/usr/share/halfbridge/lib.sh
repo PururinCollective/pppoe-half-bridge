@@ -598,7 +598,12 @@ hb_fw6() {
 	sig="$HB_PORT $ppp $mtu $own $*"
 	mss="-p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $(hb_mss 6 "$mtu")"
 	inp=""
-	[ -z "$own" ] || inp="-i $ppp -d $own -p icmpv6 -j RETURN|-i $ppp -d $own -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN|-i $ppp -d $own -j DROP|"
+	if [ -n "$own" ]; then
+		inp="-i $ppp -d $own -p icmpv6 -j RETURN|"
+		# PF_CONNTRACK=0: a kernel without it. Then no replies, ICMPv6 only
+		[ "$PF_CONNTRACK" = 0 ] || inp="$inp-i $ppp -d $own -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN|"
+		inp="$inp-i $ppp -d $own -j DROP|"
+	fi
 	inp="$inp! -i $HB_PORT -j RETURN|-p icmpv6 -j ACCEPT|-p udp --dport 547 -j ACCEPT|-j DROP"
 	fwd="-i $HB_PORT -o $ppp $mss|-i $ppp -o $HB_PORT $mss"
 	for s in "$@"; do fwd="$fwd|-i $HB_PORT -o $ppp -s $s -j ACCEPT"; done
