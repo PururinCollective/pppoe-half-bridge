@@ -113,4 +113,4 @@ zig cc -target aarch64-linux-musl -static -Os -s -Wall -Werror -Ipackage/halfbri
 | Own /128 for ICMPv6 errors | with the /64 of the ISP | yes |
 | use-reconfigure (FORCERENEW, DHCPv6 Reconfigure) | yes | yes |
 | Lifetime update of the ISP lease without a restart | SIGHUP | in process |
-| Tested in network namespaces (tests/netns_test.sh) | 33 checks | 18 checks |
+| Tested in network namespaces (tests/netns_test.sh) | 35 checks | 18 checks |

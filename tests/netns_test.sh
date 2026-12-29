@@ -58,7 +58,7 @@ pf_bridge_leave() { ip link set dev "$HB_PORT" nomaster; }
 pf_bridge_join() { ip link set dev "$HB_PORT" master "$HB_BRIDGE"; }
 pf_link() { ip link set dev "$HB_PORT" "$([ "$1" = on ] && echo up || echo down)"; }
 pf_session() {
-	S_UP=0 S_PPP=ppptest S_IP="" S_GW=10.0.0.1 S_MTU=1492 S_DNS=9.9.9.9
+	S_UP=0 S_PPP=ppptest S_IP="" S_GW=10.0.0.1 S_MTU=1492 S_MTU6=$HBT_mtu6 S_DNS=9.9.9.9
 	hb_ppp_read ppptest
 	[ -n "$PUB$DUM" ] && S_UP=1
 	S_IP=$PUB
@@ -166,12 +166,14 @@ if [ "$BACKEND" = c ]; then
 
 	echo "--- $BACKEND: the ISP announces a /64 beside the prefix"
 	rm -rf "$HB_DIR"/*
-	export HBT_ra6=2001:db8:77:5::/64
+	export HBT_ra6=2001:db8:77:5::/64 HBT_mtu6=1400
 	start
 	out=$(ask6)
 	check "IA_NA: an address of the /64" "$out" '^ipv6=2001:0*db8:0*77:0*5:ffff:ffff:ffff:fffe$'
 	check "the prefix stays whole" "$out" '/56$'
 	check "the /64 on the port" "$(ip -6 route show table 2700)" '2001:db8:77:5::/64 dev hbport'
+	check "a smaller MTU for IPv6 in the advertisement" "$(tr "\0" " " < "/proc/$(cat "$HB_DIR/nbdhcp6d.pid")/cmdline")" " -m 1400 "
+	check "the state has both" "$(cat "$HB_DIR/state")" "^MTU6=1400"
 	check "rule: to the /64" "$(ip -6 rule show)" 'to 2001:db8:77:5::/64 lookup 2700'
 	check "own address for ICMPv6 errors" "$(ip -6 -o addr show dev hbport)" 'inet6 2001:db8:77:5:ffff:ffff:ffff:ff00/128'
 	rns ip -6 addr add 2001:db8:77:5:ffff:ffff:ffff:fffe/128 dev router0

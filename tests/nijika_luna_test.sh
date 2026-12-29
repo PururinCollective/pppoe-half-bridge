@@ -53,6 +53,8 @@ pf_session; eq "no session file" "$S_UP" 0
 printf 'PPP=lo\nIP=100.64.0.3\nGW=100.64.0.1\nDNS=9.9.9.9 1.1.1.1\n' > "$W/session"
 pf_session; eq "session" "$S_UP $S_PPP $S_IP $S_GW $S_DNS" "1 lo 100.64.0.3 100.64.0.1 9.9.9.9 1.1.1.1"
 eq "MTU of the interface" "$S_MTU" "$(cat /sys/class/net/lo/mtu)"
+printf 'PPP=lo\nIP=100.64.0.3\nMTU6=1492\n' > "$W/session"; pf_session; eq "MTU for IPv6" "$S_MTU6" 1492
+printf 'PPP=lo\nIP=100.64.0.3\nMTU6=9x\n' > "$W/session"; pf_session; eq "MTU for IPv6 is no number" "$S_UP$S_MTU6" 1
 printf 'PPP=lo\nIP=$(id)\n' > "$W/session"; pf_session; eq "not an address" "$S_UP" 0
 printf 'PPP=none0\nIP=100.64.0.3\n' > "$W/session"; pf_session; eq "no such interface" "$S_UP" 0
 eq "no event" "$(pf_event)" ""

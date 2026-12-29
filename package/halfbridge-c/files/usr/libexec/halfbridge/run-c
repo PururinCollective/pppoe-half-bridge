@@ -56,14 +56,14 @@ RENEW_MAX=16			# FORCERENEW targets of nbdhcpd, the others: link off and on
 BOUNCE=4			# seconds the link stays off
 
 ST=down PPP="" WANIP="" GW="" MTU="" DNS="" POOL="" SINCE="" P6="" P6LEN=""
-W6="" A6=""
+W6="" A6="" MTU6=""
 DHCPSIG="" DHCP6SIG="" LINK="" DHCP_EXTRA=""
 RENEW_AT="" RENEW_MACS="" RENEW_IPS=""
 
 state_load() {
 	[ -f "$STATE" ] || return 0
 	while IFS='=' read -r k v; do
-		case "$k" in ST|PPP|WANIP|GW|MTU|POOL|SINCE|P6|P6LEN|W6|A6) eval "$k=\$v" ;; esac
+		case "$k" in ST|PPP|WANIP|GW|MTU|POOL|SINCE|P6|P6LEN|W6|A6|MTU6) eval "$k=\$v" ;; esac
 	done < "$STATE"
 }
 
@@ -71,7 +71,7 @@ state_save() {
 	{
 		echo "ST=$ST"; echo "PPP=$PPP"; echo "WANIP=$WANIP"; echo "GW=$GW"; echo "MTU=$MTU"
 		echo "POOL=$POOL"; echo "SINCE=$SINCE"; echo "P6=$P6"; echo "P6LEN=$P6LEN"
-		echo "W6=$W6"; echo "A6=$A6"
+		echo "W6=$W6"; echo "A6=$A6"; echo "MTU6=$MTU6"
 	} > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
 	status_json
 }
@@ -240,6 +240,8 @@ v6_stop() {
 # The address of the router (IA_NA): the one the ISP gave by DHCPv6, else one
 # of the /64 the ISP announces on the session, else one of the prefix. An ISP
 # that only announces a /64 routes it to the session: that one is the prefix.
+# MTU6: an ISP that sends less than it takes splits IPv4, but nobody may split
+# IPv6. The adapter gives the smaller one, for the MSS and the advertisement.
 v6_sync() {
 	local p="" n=0 a args pid life="" ends extra="" duid ll w="" own="" now
 	now=$(date +%s)
@@ -272,14 +274,16 @@ v6_sync() {
 	[ -n "$(hb_ip6_expand "$a")" ] || a=""
 	[ "$w" = "$W6" ] || [ -z "$w" ] || hb_log "IPv6: $w of the ISP for the address of the router"
 	W6=$w A6=$a
+	MTU6=${S_MTU6:-$MTU}
+	[ "${MTU6:-0}" -le "${MTU:-0}" ] || MTU6=$MTU
 	[ -z "$w" ] || own=$(hb_ip6_own "$w")
 	hb_routes6 "$PPP" "$P6" "${w:--}" "${a:--}" "${own:--}"
 	# shellcheck disable=SC2086
-	hb_fw6 "$PPP" "$MTU" "${own:--}" "$P6" $w ${a:+$a/128}
+	hb_fw6 "$PPP" "$MTU6" "${own:--}" "$P6" $w ${a:+$a/128}
 	args="-i $HB_PORT -s $HB_LL -p $P6 -L $P6LEN -u $LIFE6 -t $HB_LEASE -l $LEASES6 -T $HB_TABLE"
 	[ -z "$HB_SUBNET" ] || args="$args -k $PINS6 -P"
 	for a in $(hb_dns6 $S6_DNS); do args="$args -d $a"; done
-	[ "${MTU:-1500}" -ge 1500 ] || args="$args -m $MTU"
+	[ "${MTU6:-1500}" -ge 1500 ] || args="$args -m $MTU6"
 	[ "$HB_RECONF" = 1 ] && args="$args -r $KEYS6"
 	args="$args${w:+ -w $w}${a:+ -a $a}"
 	ends="$S6_PREF $S6_VALID${w:+ $S6_RA_PREF $S6_RA_VALID}"

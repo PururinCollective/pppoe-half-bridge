@@ -16,6 +16,7 @@
 #   IP=<PPPoE address>
 #   GW=<gateway of the ISP>
 #   DNS=<server> <server>
+#   MTU6=<MTU for IPv6, when it is less than that of ppp<n>>
 #
 # The DHCPv6 client of the firmware writes the file prefix, and removes it when
 # there is none: PD=<prefix/length>, PREF= and VALID=<ends of the lifetimes,
@@ -52,18 +53,20 @@ pf_link() { :; }
 
 pf_session() {
 	local k v
-	S_UP=0 S_PPP="" S_IP="" S_GW="" S_MTU="" S_DNS=""
+	S_UP=0 S_PPP="" S_IP="" S_GW="" S_MTU="" S_MTU6="" S_DNS=""
 	[ -f "$NL_DIR/session" ] || return 0
 	while IFS='=' read -r k v; do
 		case "$k" in
 		PPP) S_PPP=$v ;;
 		IP) S_IP=$v ;;
 		GW) S_GW=$v ;;
+		MTU6) S_MTU6=$v ;;
 		DNS) S_DNS=$v ;;
 		esac
 	done < "$NL_DIR/session"
 	hb_ip2int "$S_IP" >/dev/null && [ -n "$S_PPP" ] && [ -d "/sys/class/net/$S_PPP" ] || return 0
 	read -r S_MTU < "/sys/class/net/$S_PPP/mtu" 2>/dev/null
+	case "$S_MTU6" in 1[2-4][0-9][0-9]) ;; *) S_MTU6="" ;; esac
 	S_UP=1
 	nl_keep6
 	return 0
